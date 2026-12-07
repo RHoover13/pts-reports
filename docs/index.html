@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Screener dashboard — 2026-12-04</title>
+<style>
+  :root{
+    --bg:#0a0d12; --panel:#101721; --panel-2:#141d29; --line:#1e2b3a;
+    --text:#e9eff7; --muted:#8b9aab; --dim:#61707f;
+    --up:#3ddc97; --down:#ff6b6b; --accent:#4cc9f0; --warn:#f5b544; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text)}
+  body{
+    font:14px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(900px 400px at 12% -8%,rgba(76,201,240,.10),transparent 65%),
+                     radial-gradient(700px 380px at 92% -12%,rgba(167,139,250,.08),transparent 60%);
+    background-repeat:no-repeat;
+  }
+  .shell{max-width:1360px;margin:0 auto;padding:34px 24px 64px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h1{font-size:clamp(24px,3vw,34px);margin:8px 0 10px;letter-spacing:-.02em;font-weight:650}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+  .chip-meta{
+    font:500 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:var(--muted);background:var(--panel);border:1px solid var(--line);
+    padding:7px 10px;border-radius:7px;
+  }
+  .notice{
+    border-left:2px solid var(--warn);background:linear-gradient(90deg,rgba(245,181,68,.09),transparent 70%);
+    padding:11px 14px;border-radius:0 8px 8px 0;color:#d9c7a6;font-size:13px;max-width:900px;
+  }
+
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:26px 0 14px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 15px 12px}
+  .kpi .label{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);min-height:28px}
+  .kpi .val{font:600 26px/1.15 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.02em;margin-top:6px}
+  .kpi .note{font-size:12px;color:var(--muted);margin-top:5px}
+  .kpi.last .val{color:var(--accent)}
+
+  .split{display:grid;grid-template-columns:1.05fr .95fr;gap:14px;margin-bottom:14px}
+  @media (max-width:900px){.split{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px}
+  .card + .card{margin-top:14px}
+  .card h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 4px;font-weight:600}
+  .card .hint{margin:0 0 14px;color:var(--dim);font-size:12px}
+
+  .stage{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-bottom:13px}
+  .stage:last-child{margin-bottom:0}
+  .stage .name{font-size:13px;color:#cddaea}
+  .stage .num{font:600 14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .stage .track{grid-column:1/-1;height:7px;background:#1a2432;border-radius:99px;overflow:hidden}
+  .stage .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#2b8fb3,#4cc9f0)}
+  .stage:nth-child(5) .fill{background:linear-gradient(90deg,#a78bfa,#c4b5fd)}
+  .stage .pct{grid-column:1/-1;font-size:11px;color:var(--dim);font-family:ui-monospace,Menlo,monospace}
+
+  .sig{display:grid;grid-template-columns:140px 1fr 40px;align-items:center;gap:10px;margin-bottom:9px}
+  .sig .n{font-size:12.5px;color:#cddaea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sig .track{height:18px;background:#141d29;border-radius:5px;overflow:hidden;border:1px solid #1a2432}
+  .sig .fill{height:100%;border-radius:4px;background:linear-gradient(90deg,rgba(76,201,240,.35),rgba(76,201,240,.8))}
+  .sig .c{font:600 12px ui-monospace,Menlo,monospace;text-align:right;color:var(--muted)}
+  .sig.neg .fill{background:linear-gradient(90deg,rgba(255,107,107,.30),rgba(255,107,107,.75))}
+  .sig.pos .fill{background:linear-gradient(90deg,rgba(61,220,151,.30),rgba(61,220,151,.75))}
+  .sig.neu .fill{background:linear-gradient(90deg,rgba(167,139,250,.30),rgba(167,139,250,.75))}
+
+  .card-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}
+  .card-head h2{margin:0}
+  .spacer{flex:1}
+  .filters{display:flex;flex-wrap:wrap;gap:6px}
+  .filters button{
+    font:500 11.5px/1 inherit;color:var(--muted);background:#141d29;border:1px solid var(--line);
+    padding:7px 9px;border-radius:99px;cursor:pointer;
+  }
+  .filters button:hover{color:var(--text);border-color:#2b3c50}
+  .filters button[aria-pressed="true"]{background:rgba(76,201,240,.14);border-color:rgba(76,201,240,.5);color:#bfe9f8}
+  input[type=search]{
+    font:13px/1 inherit;color:var(--text);background:#141d29;border:1px solid var(--line);
+    padding:8px 11px;border-radius:8px;width:180px;outline:none;
+  }
+  input[type=search]:focus{border-color:rgba(76,201,240,.55)}
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;min-width:1080px}
+  thead th{
+    position:sticky;top:0;background:#131c28;color:var(--dim);font-size:10.5px;letter-spacing:.08em;
+    text-transform:uppercase;font-weight:600;text-align:right;padding:10px 10px;white-space:nowrap;
+    border-bottom:1px solid var(--line);cursor:pointer;user-select:none;
+  }
+  thead th:first-child,thead th:nth-child(2),thead th:nth-child(4){text-align:left}
+  thead th:hover{color:var(--text)}
+  thead th .ar{opacity:.45;font-size:9px;margin-left:3px}
+  tbody td{
+    padding:10px;border-bottom:1px solid #18222f;text-align:right;vertical-align:middle;
+    font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;
+  }
+  tbody td:nth-child(2),tbody td:nth-child(4){text-align:left;white-space:normal}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:#151f2c}
+  tbody tr.sel{background:rgba(76,201,240,.08);box-shadow:inset 2px 0 0 var(--accent)}
+  tbody tr:last-child td{border-bottom:0}
+  .tk{font:600 14px/1 ui-monospace,Menlo,monospace;letter-spacing:.02em}
+  .rank{color:var(--dim);font-size:12px}
+  .score{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+  .score .bar{width:52px;height:4px;background:#1e2b3a;border-radius:99px;overflow:hidden}
+  .score .bar i{display:block;height:100%;background:linear-gradient(90deg,#4cc9f0,#a78bfa)}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;max-width:340px}
+  .chip{
+    font:500 10.5px/1 ui-monospace,Menlo,monospace;padding:4px 6px;border-radius:5px;
+    border:1px solid transparent;white-space:nowrap;
+  }
+  .chip.pos{color:#8ff0c4;background:rgba(61,220,151,.10);border-color:rgba(61,220,151,.28)}
+  .chip.neg{color:#ffa8a8;background:rgba(255,107,107,.10);border-color:rgba(255,107,107,.28)}
+  .chip.neu{color:#c9bcfb;background:rgba(167,139,250,.10);border-color:rgba(167,139,250,.26)}
+  .up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--muted)}
+  .rsi{padding:3px 6px;border-radius:5px;font-size:12px}
+  .rsi.ob{color:#ffd08a;background:rgba(245,181,68,.12)}
+  .rsi.os{color:#9fd8ff;background:rgba(76,201,240,.12)}
+  .muted{color:var(--dim)}
+
+  .fil-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .fil-head .tk{font-size:15px}
+  .ghost{font:500 12px/1 inherit;color:var(--muted);background:transparent;border:1px solid var(--line);
+    padding:6px 10px;border-radius:7px;cursor:pointer}
+  .ghost:hover{color:var(--text);border-color:#2b3c50}
+  .fil-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+  .fil-group{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 13px}
+  .fil-group .g-tk{font:600 12px/1 ui-monospace,Menlo,monospace;color:var(--accent);letter-spacing:.04em;margin-bottom:9px;display:flex;justify-content:space-between}
+  .fil-group .g-tk span{color:var(--dim);font-weight:500}
+  .fil-group ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .fil-group li{font-size:12.5px;line-height:1.35;display:grid;grid-template-columns:auto 1fr;gap:6px}
+  .fil-group li b{font:600 10.5px/1.5 ui-monospace,Menlo,monospace;color:#cddaea;background:#1c2735;padding:0 5px;border-radius:3px;height:16px}
+  .fil-group a{color:#a9d8ea}
+  .empty{color:var(--dim);font-size:12.5px}
+
+  footer{margin-top:22px;color:var(--dim);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="eyebrow">Paper trade sim · screener</div>
+    <h1 id="title">Screener report</h1>
+    <div class="meta" id="meta"></div>
+    <div class="notice" id="notice"></div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="split">
+    <div class="card">
+      <h2>Funnel</h2>
+      <p class="hint">Universe down to ranked candidates</p>
+      <div id="funnel"></div>
+    </div>
+    <div class="card">
+      <h2>Signal counts</h2>
+      <p class="hint" id="sig-hint">Signals fired among filtered names</p>
+      <div id="signals"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Candidates</h2>
+      <div class="spacer"></div>
+      <div class="filters" id="filters"></div>
+      <input type="search" id="q" placeholder="Filter ticker…" aria-label="Filter by ticker">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <p class="hint" style="margin:12px 0 0" id="rowcount"></p>
+  </section>
+
+  <section class="card">
+    <div class="fil-head">
+      <h2 style="margin:0">Filings pulled</h2>
+      <div class="spacer"></div>
+      <span class="muted" id="fil-scope" style="font-size:12px">all tickers</span>
+      <button class="ghost" id="fil-reset" hidden>Show all</button>
+    </div>
+    <div class="fil-grid" id="filings"></div>
+  </section>
+
+  <footer>
+    <span id="foot-left"></span>
+    <span>Score is a triage heuristic for ordering, not a prediction.</span>
+  </footer>
+</div>
+
+<script>
+const fmtInt = n => n.toLocaleString("en-US");
+const fmtPct = n => (n > 0 ? "+" : "") + n.toFixed(1) + "%";
+const cls = n => (n > 0 ? "up" : n < 0 ? "down" : "flat");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nice = s => s.replace(/_/g, " ");
+const shortLabel = s => s.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+const money = n => {
+  if (n === null || n === undefined) return "—";
+  const a = Math.abs(n);
+  const f = a >= 1e9 ? [n/1e9,"B"] : a >= 1e6 ? [n/1e6,"M"] : a >= 1e3 ? [n/1e3,"K"] : [n,""];
+  return (n < 0 ? "-$" : "$") + Math.abs(f[0]).toFixed(1).replace(/\.0$/,"") + f[1];
+};
+const SIGNAL_KIND = {
+  gap_up:"pos", new_20d_high:"pos", rsi_overbought:"pos",
+  gap_down:"neg", new_20d_low:"neg", rsi_oversold:"neg",
+  volume_surge:"neu", earnings_recent:"neu", earnings_upcoming_est:"neu"
+};
+const D = { sort:{key:"score", dir:-1}, filter:"all", q:"", selected:null, rows:[] };
+
+function header(data){
+  document.querySelector("#title").textContent = data.title;
+  document.querySelector("#meta").innerHTML = data.meta
+    .map(m => `<span class="chip-meta">${esc(m)}</span>`).join("");
+  document.querySelector("#notice").textContent = data.notice;
+}
+
+function kpis(data){
+  const f = data.funnel;
+  const last = f.length - 1;
+  document.querySelector("#kpis").innerHTML = f.map((s,i) => {
+    const prev = i ? f[i-1].count : null;
+    const note = i === 0 ? "starting universe"
+      : i === last ? `${s.count} of ${fmtInt(prev)} filtered`
+      : `${(s.count / prev * 100).toFixed(1)}% of previous step`;
+    return `<div class="kpi${i === last ? " last" : ""}">
+      <div class="label">${esc(s.stage)}</div>
+      <div class="val">${fmtInt(s.count)}</div>
+      <div class="note">${note}</div>
+    </div>`;
+  }).join("");
+}
+
+function funnel(data){
+  const f = data.funnel, max = f[0].count;
+  document.querySelector("#funnel").innerHTML = f.map((s,i) => {
+    const w = Math.sqrt(s.count / max) * 100;
+    const share = i ? (s.count / f[i-1].count * 100).toFixed(1) + "% of previous" : "100%";
+    return `<div class="stage">
+      <div class="name">${esc(s.stage)}</div>
+      <div class="num">${fmtInt(s.count)}</div>
+      <div class="track"><div class="fill" style="width:${w.toFixed(1)}%"></div></div>
+      <div class="pct">${share} · ${(s.count / max * 100).toFixed(1)}% of universe</div>
+    </div>`;
+  }).join("");
+}
+
+function signals(data){
+  const max = Math.max(...data.signals.map(s => s.count));
+  const filtered = data.candidates.length;
+  document.querySelector("#sig-hint").textContent =
+    `Fired among the ${fmtInt(data.funnel.at(-2)?.count ?? filtered)} names that passed the filters`;
+  document.querySelector("#signals").innerHTML = data.signals.map(s => {
+    const kind = SIGNAL_KIND[s.name] || "neu";
+    return `<div class="sig ${kind}">
+      <div class="n" title="${esc(s.name)}">${esc(shortLabel(s.name))}</div>
+      <div class="track"><div class="fill" style="width:${(s.count/max*100).toFixed(1)}%"></div></div>
+      <div class="c">${s.count}</div>
+    </div>`;
+  }).join("");
+}
+
+const COLS = [
+  {key:"rank", label:"#", cls:"rank"},
+  {key:"ticker", label:"Ticker"},
+  {key:"score", label:"Score"},
+  {key:"signals", label:"Signals"},
+  {key:"close", label:"Close"},
+  {key:"chg", label:"Chg %"},
+  {key:"gap", label:"Gap %"},
+  {key:"rvol", label:"RVOL"},
+  {key:"rsi", label:"RSI"},
+  {key:"mcap", label:"Mkt cap"},
+  {key:"earnings", label:"Earnings"},
+  {key:"insider", label:"Insider 90d"}
+];
+
+const FILTERS = [
+  {id:"all", label:"All"},
+  {id:"gap_up", label:"Gap up"},
+  {id:"gap_down", label:"Gap down"},
+  {id:"new_20d_high", label:"20d high"},
+  {id:"new_20d_low", label:"20d low"},
+  {id:"rsi_overbought", label:"RSI OB"},
+  {id:"rsi_oversold", label:"RSI OS"},
+  {id:"earnings_recent", label:"Earnings"}
+];
+
+function filters(){
+  document.querySelector("#filters").innerHTML = FILTERS.map(f =>
+    `<button data-f="${f.id}" aria-pressed="${D.filter === f.id}">${f.label}</button>`).join("");
+}
+
+function thead(){
+  document.querySelector("#thead").innerHTML = COLS.map(c => {
+    const active = D.sort.key === c.key;
+    const ar = active ? `<span class="ar">${D.sort.dir === 1 ? "▲" : "▼"}</span>` : "";
+    return `<th data-k="${c.key}" class="${c.cls || ""}">${c.label}${ar}</th>`;
+  }).join("");
+}
+
+function visible(){
+  return D.rows
+    .filter(r => D.filter === "all" || r.signals.includes(D.filter))
+    .filter(r => !D.q || r.ticker.toLowerCase().includes(D.q))
+    .sort((a,b) => {
+      const k = D.sort.key;
+      const av = a[k], bv = b[k];
+      if (k === "signals") return (a.signals.length - b.signals.length) * D.sort.dir;
+      if (typeof av === "string" || typeof bv === "string")
+        return String(av ?? "").localeCompare(String(bv ?? "")) * D.sort.dir;
+      return ((av ?? -Infinity) - (bv ?? -Infinity)) * D.sort.dir;
+    });
+}
+
+function tbody(){
+  const rows = visible();
+  const maxScore = Math.max(...D.rows.map(r => r.score));
+  document.querySelector("#tbody").innerHTML = rows.map(r => `
+    <tr data-t="${r.ticker}" class="${D.selected === r.ticker ? "sel" : ""}">
+      <td class="rank">${r.rank}</td>
+      <td><span class="tk">${r.ticker}</span></td>
+      <td><div class="score"><span>${r.score.toFixed(2)}</span>
+        <span class="bar"><i style="width:${(r.score/maxScore*100).toFixed(0)}%"></i></span></div></td>
+      <td><div class="chips">${r.signals.map(s =>
+        `<span class="chip ${SIGNAL_KIND[s] || "neu"}">${nice(s)}</span>`).join("")}</div></td>
+      <td>${r.close.toFixed(2)}</td>
+      <td class="${cls(r.chg)}">${fmtPct(r.chg)}</td>
+      <td class="${cls(r.gap)}">${fmtPct(r.gap)}</td>
+      <td>${r.rvol.toFixed(2)}</td>
+      <td><span class="rsi ${r.rsi >= 70 ? "ob" : r.rsi <= 30 ? "os" : ""}">${r.rsi.toFixed(1)}</span></td>
+      <td>${r.mcapLabel}</td>
+      <td class="muted">${r.earnings ? esc(r.earnings) : "—"}</td>
+      <td class="${r.insider > 0 ? "up" : r.insider < 0 ? "down" : "flat"}">${money(r.insider)}</td>
+    </tr>`).join("");
+  document.querySelector("#rowcount").textContent =
+    `${rows.length} of ${D.rows.length} candidates shown · click a row to jump to its filings`;
+}
+
+function filings(data){
+  const groups = [];
+  if (D.selected){
+    groups.push([D.selected, data.filings[D.selected] || []]);
+  } else {
+    for (const r of data.candidates) groups.push([r.ticker, data.filings[r.ticker] || []]);
+  }
+  document.querySelector("#fil-scope").textContent = D.selected ? `${D.selected} only` : "all tickers";
+  document.querySelector("#fil-reset").hidden = !D.selected;
+  document.querySelector("#filings").innerHTML = groups.map(([tk, list]) => `
+    <div class="fil-group">
+      <div class="g-tk">${tk}<span>${list.length} filing${list.length === 1 ? "" : "s"}</span></div>
+      ${list.length ? `<ul>${list.map(f => {
+        const m = f.label.match(/^(\S+)\s*(.*)$/);
+        return `<li><b>${esc(m[1])}</b><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(m[2] || f.label)}</a></li>`;
+      }).join("")}</ul>` : `<div class="empty">No filings pulled for this ticker.</div>`}
+    </div>`).join("");
+}
+
+function renderAll(data){
+  header(data); kpis(data); funnel(data); signals(data);
+  filters(); thead(); tbody(); filings(data);
+  document.querySelector("#foot-left").innerHTML =
+    `Source: <a href="${esc(data.sourceUrl)}" target="_blank" rel="noopener">${esc(data.date)} report</a> · RHoover13/pts-reports`;
+}
+
+document.addEventListener("click", e => {
+  const f = e.target.closest("#filters button");
+  if (f){ D.filter = f.dataset.f; filters(); tbody(); return; }
+  const th = e.target.closest("thead th");
+  if (th){
+    const k = th.dataset.k;
+    if (D.sort.key === k) D.sort.dir *= -1;
+    else D.sort = {key:k, dir: k === "ticker" || k === "earnings" ? 1 : -1};
+    thead(); tbody(); return;
+  }
+  const tr = e.target.closest("tbody tr");
+  if (tr){
+    D.selected = tr.dataset.t;
+    tbody(); filings(DATA);
+    document.querySelector("#filings").scrollIntoView({behavior:"smooth", block:"center"});
+  }
+});
+
+document.querySelector("#fil-reset").addEventListener("click", () => {
+  D.selected = null; tbody(); filings(DATA);
+});
+document.querySelector("#q").addEventListener("input", e => {
+  D.q = e.target.value.trim().toLowerCase(); tbody();
+});
+
+let DATA;
+</script>
+<script id="report-data" type="application/json">{"title":"Screener report — 2026-12-04","date":"2026-12-04","meta":["Run 1","rules screener-v1.0","config df3e929d08fc78de","code dev"],"notice":"Step 1 of the build: data pipeline only. No theses, no trades. Score is a triage heuristic for ordering, not a prediction.","sourceUrl":"https://github.com/RHoover13/pts-reports/blob/main/reports/2026-12-04.md","funnel":[{"stage":"Tradable universe","count":13192},{"stage":"Bars current on 2026-12-04","count":12982},{"stage":"Pass price $5–$500 and avg vol > 1M","count":2070},{"stage":"Pass market cap > $300M","count":1517},{"stage":"Ranked candidates","count":20}],"signals":[{"name":"new_20d_high","count":225},{"name":"gap_down","count":151},{"name":"volume_surge","count":95},{"name":"new_20d_low","count":65},{"name":"rsi_overbought","count":62},{"name":"rsi_oversold","count":45},{"name":"earnings_recent","count":37},{"name":"earnings_upcoming_est","count":35},{"name":"gap_up","count":24}],"candidates":[{"rank":1,"ticker":"S","score":12.55,"signals":["gap_up","volume_surge","new_20d_high","rsi_overbought","earnings_recent","earnings_upcoming_est"],"close":31.89,"chg":20.0,"gap":9.9,"rvol":3.69,"rsi":75.9,"mcap":11000000000.0,"mcapLabel":"$11.0B","earnings":"2026-12-03","insider":-22400000.0},{"rank":2,"ticker":"DOCU","score":10.63,"signals":["gap_up","volume_surge","new_20d_high","earnings_recent","earnings_upcoming_est"],"close":88.28,"chg":15.1,"gap":14.3,"rvol":3.94,"rsi":64.9,"mcap":16400000000.0,"mcapLabel":"$16.4B","earnings":"2026-12-03","insider":-4800000.0},{"rank":3,"ticker":"PD","score":8.49,"signals":["gap_up","volume_surge","new_20d_high","earnings_recent"],"close":15.54,"chg":5.8,"gap":15.2,"rvol":2.23,"rsi":50.6,"mcap":1200000000.0,"mcapLabel":"$1.2B","earnings":"2026-12-03","insider":-3700000.0},{"rank":4,"ticker":"VEEV","score":8.2,"signals":["gap_down","volume_surge","new_20d_low","earnings_recent"],"close":274.73,"chg":2.7,"gap":-8.9,"rvol":1.86,"rsi":43.3,"mcap":45000000000.0,"mcapLabel":"$45.0B","earnings":"2026-12-03","insider":-3400000.0},{"rank":5,"ticker":"NTSK","score":8.08,"signals":["volume_surge","new_20d_high","rsi_overbought","earnings_recent","earnings_upcoming_est"],"close":36.91,"chg":-0.3,"gap":-2.4,"rvol":1.62,"rsi":80.0,"mcap":15200000000.0,"mcapLabel":"$15.2B","earnings":"2026-12-02","insider":-316500.0},{"rank":6,"ticker":"PATH","score":8.0,"signals":["gap_down","volume_surge","new_20d_low","earnings_recent"],"close":10.44,"chg":-8.5,"gap":-6.2,"rvol":2.9,"rsi":31.2,"mcap":5500000000.0,"mcapLabel":"$5.5B","earnings":"2026-12-03","insider":-39000000.0},{"rank":7,"ticker":"AI","score":7.48,"signals":["volume_surge","new_20d_low","rsi_oversold","earnings_recent"],"close":6.73,"chg":-6.4,"gap":-2.2,"rvol":3.07,"rsi":25.7,"mcap":1000000000.0,"mcapLabel":"$1.0B","earnings":"2026-12-02","insider":-15900000.0},{"rank":8,"ticker":"WLTH","score":7.3,"signals":["gap_up","volume_surge","earnings_recent"],"close":10.31,"chg":7.8,"gap":8.9,"rvol":2.75,"rsi":49.9,"mcap":1600000000.0,"mcapLabel":"$1.6B","earnings":"2026-12-03","insider":-4600000.0},{"rank":9,"ticker":"TTAN","score":7.09,"signals":["gap_up","volume_surge","earnings_recent","earnings_upcoming_est"],"close":77.08,"chg":8.1,"gap":7.3,"rvol":1.76,"rsi":48.7,"mcap":7400000000.0,"mcapLabel":"$7.4B","earnings":"2026-12-03","insider":-11400000.0},{"rank":10,"ticker":"ORCL","score":6.67,"signals":["gap_down","volume_surge","new_20d_low","earnings_upcoming_est"],"close":97.52,"chg":-9.4,"gap":-5.8,"rvol":1.87,"rsi":35.2,"mcap":294900000000.0,"mcapLabel":"$294.9B","earnings":"~2026-12-07 (est.)","insider":-1900000.0},{"rank":11,"ticker":"IOT","score":6.65,"signals":["volume_surge","new_20d_high","earnings_recent","earnings_upcoming_est"],"close":43.02,"chg":2.9,"gap":-0.9,"rvol":3.23,"rsi":60.4,"mcap":25400000000.0,"mcapLabel":"$25.4B","earnings":"2026-12-03","insider":-108100000.0},{"rank":12,"ticker":"VSXY","score":6.54,"signals":["gap_up","volume_surge","earnings_recent","earnings_upcoming_est"],"close":75.92,"chg":9.6,"gap":5.1,"rvol":2.02,"rsi":35.7,"mcap":6100000000.0,"mcapLabel":"$6.1B","earnings":"2026-12-03","insider":-2100000.0},{"rank":13,"ticker":"GWRE","score":6.39,"signals":["gap_down","volume_surge","earnings_recent"],"close":139.09,"chg":-7.9,"gap":-6.0,"rvol":2.82,"rsi":37.4,"mcap":11500000000.0,"mcapLabel":"$11.5B","earnings":"2026-12-03","insider":-28300000.0},{"rank":14,"ticker":"FTNT","score":6.35,"signals":["gap_up","volume_surge","new_20d_high","rsi_overbought"],"close":178.25,"chg":8.3,"gap":4.0,"rvol":1.8,"rsi":73.1,"mcap":131000000000.0,"mcapLabel":"$131.0B","earnings":"","insider":-30800000.0},{"rank":15,"ticker":"BITB","score":6.17,"signals":["volume_surge","new_20d_low","rsi_oversold"],"close":26.41,"chg":-7.2,"gap":-1.4,"rvol":3.21,"rsi":19.7,"mcap":1800000000.0,"mcapLabel":"$1.8B","earnings":"","insider":0.0},{"rank":16,"ticker":"BSOL","score":6.04,"signals":["gap_down","volume_surge","new_20d_low","rsi_oversold"],"close":8.64,"chg":-8.9,"gap":-3.8,"rvol":1.63,"rsi":28.2,"mcap":643500000.0,"mcapLabel":"$643.5M","earnings":"","insider":0.0},{"rank":17,"ticker":"BTC","score":5.92,"signals":["volume_surge","new_20d_low","rsi_oversold"],"close":21.54,"chg":-7.1,"gap":-1.4,"rvol":2.84,"rsi":19.7,"mcap":3100000000.0,"mcapLabel":"$3.1B","earnings":"","insider":0.0},{"rank":18,"ticker":"FBTC","score":5.74,"signals":["volume_surge","new_20d_low","rsi_oversold"],"close":42.34,"chg":-7.0,"gap":-1.3,"rvol":2.6,"rsi":19.9,"mcap":8500000000.0,"mcapLabel":"$8.5B","earnings":"","insider":0.0},{"rank":19,"ticker":"IBIT","score":5.69,"signals":["volume_surge","new_20d_low","rsi_oversold"],"close":27.55,"chg":-7.1,"gap":-1.4,"rvol":2.51,"rsi":19.9,"mcap":39500000000.0,"mcapLabel":"$39.5B","earnings":"","insider":0.0},{"rank":20,"ticker":"GBTC","score":5.67,"signals":["volume_surge","new_20d_low","rsi_oversold"],"close":37.52,"chg":-7.2,"gap":-1.4,"rvol":2.47,"rsi":19.8,"mcap":6100000000.0,"mcapLabel":"$6.1B","earnings":"","insider":0.0}],"filings":{"S":[{"label":"10-K 2026-03-19","url":"https://www.sec.gov/Archives/edgar/data/1583708/000158370826000020/s-20260131.htm"},{"label":"10-Q 2026-12-04","url":"https://www.sec.gov/Archives/edgar/data/1583708/000158370826000064/s-20261031.htm"},{"label":"8-K 2026-12-03 (items 2.02,7.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1583708/000158370826000062/s-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,7.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1583708/000158370826000062/sentineloneq327exhibit991.htm"},{"label":"8-K 2026-12-03 (items 2.02,7.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1583708/000158370826000062/sq3fy27earningspresentat.htm"},{"label":"8-K 2026-11-12 (items 1.01,2.03,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1583708/000110465926126231/tm2629627d1_8k.htm"},{"label":"8-K 2026-10-16 (items 1.01,2.03,3.02,8.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1583708/000110465926116654/tm2627397d1_8k.htm"}],"DOCU":[{"label":"10-K 2026-03-18","url":"https://www.sec.gov/Archives/edgar/data/1261333/000126133326000021/docu-20260131.htm"},{"label":"10-Q 2026-12-04","url":"https://www.sec.gov/Archives/edgar/data/1261333/000126133326000112/docu-20261031.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1261333/000126133326000108/docu-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1261333/000126133326000108/q327ex-991er.htm"}],"PD":[{"label":"10-K 2026-03-12","url":"https://www.sec.gov/Archives/edgar/data/1568100/000156810026000012/pd-20260131.htm"},{"label":"10-Q 2026-12-03","url":"https://www.sec.gov/Archives/edgar/data/1568100/000156810026000050/pd-20261031.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1568100/000156810026000049/pd-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1568100/000156810026000049/ex991-pagerdutyq3fy27earni.htm"}],"VEEV":[{"label":"10-K 2026-03-20","url":"https://www.sec.gov/Archives/edgar/data/1393052/000139305226000014/veev-20260131.htm"},{"label":"10-Q 2026-12-04","url":"https://www.sec.gov/Archives/edgar/data/1393052/000139305226000050/veev-20261031.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1393052/000139305226000046/veev-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1393052/000139305226000046/veev-20261031xex991.htm"},{"label":"8-K 2026-11-06 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1393052/000139305226000039/veev-20261105.htm"},{"label":"8-K 2026-11-06 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1393052/000139305226000039/a2026veevainvestordayexv.htm"}],"NTSK":[{"label":"10-K 2026-03-31","url":"https://www.sec.gov/Archives/edgar/data/2063196/000119312526135011/ck0002063196-20260131.htm"},{"label":"10-Q 2026-12-02","url":"https://www.sec.gov/Archives/edgar/data/2063196/000119312526485434/ntsk-20261031.htm"},{"label":"8-K 2026-12-02 (items 2.02,5.02,7.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/2063196/000119312526485197/ntsk-20261202.htm"},{"label":"8-K 2026-12-02 (items 2.02,5.02,7.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/2063196/000119312526485197/ntsk-ex99_1.htm"}],"PATH":[{"label":"10-K 2026-03-25","url":"https://www.sec.gov/Archives/edgar/data/1734722/000173472226000012/path-20260131.htm"},{"label":"10-Q 2026-09-08","url":"https://www.sec.gov/Archives/edgar/data/1734722/000173472226000050/path-20260731.htm"},{"label":"8-K 2026-12-03 (items 2.02,8.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1734722/000173472226000053/path-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,8.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1734722/000173472226000053/path-20261031xex991.htm"}],"AI":[{"label":"10-K 2026-06-24","url":"https://www.sec.gov/Archives/edgar/data/1577526/000157752626000078/ai-20260430.htm"},{"label":"10-Q 2026-09-09","url":"https://www.sec.gov/Archives/edgar/data/1577526/000157752626000126/ai-20260731.htm"},{"label":"8-K 2026-12-02 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1577526/000157752626000186/ai-20261202.htm"},{"label":"8-K 2026-12-02 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1577526/000157752626000186/ex991-fy27xq2earnings.htm"},{"label":"8-K 2026-10-30 (items 5.07)","url":"https://www.sec.gov/Archives/edgar/data/1577526/000157752626000179/ai-20261026.htm"}],"WLTH":[{"label":"10-K 2026-04-24","url":"https://www.sec.gov/Archives/edgar/data/1524566/000162828026027232/wlth-20260131.htm"},{"label":"10-Q 2026-09-14","url":"https://www.sec.gov/Archives/edgar/data/1524566/000162828026061848/wlth-20260731.htm"},{"label":"8-K 2026-12-03 (items 2.02,7.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1524566/000162828026077077/wlth-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,7.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1524566/000162828026077077/f3q27earningspresentatio.htm"},{"label":"8-K 2026-12-03 (items 2.02,7.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1524566/000162828026077077/q327earningsrelease.htm"},{"label":"8-K 2026-10-21 (items 8.01)","url":"https://www.sec.gov/Archives/edgar/data/1524566/000162828026066744/wlth-20261020.htm"},{"label":"8-K 2026-09-09 (items 2.02,7.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1524566/000162828026061131/wlth-20260909.htm"},{"label":"8-K 2026-09-09 (items 2.02,7.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1524566/000162828026061131/q22027earningspresentati.htm"}],"TTAN":[{"label":"10-K/A 2026-09-08","url":"https://www.sec.gov/Archives/edgar/data/1638826/000163882626000095/ttan-20260131.htm"},{"label":"10-Q/A 2026-09-08","url":"https://www.sec.gov/Archives/edgar/data/1638826/000163882626000096/ttan-20260430.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1638826/000163882626000122/ttan-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1638826/000163882626000122/ttan-20261203xexx991.htm"},{"label":"8-K 2026-09-08 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1638826/000163882626000093/ttan-20260908.htm"},{"label":"8-K 2026-09-08 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1638826/000163882626000093/ttan-ex99_1.htm"}],"ORCL":[{"label":"10-K 2026-06-22","url":"https://www.sec.gov/Archives/edgar/data/1341439/000119312526277521/orcl-20260531.htm"},{"label":"10-Q 2026-09-11","url":"https://www.sec.gov/Archives/edgar/data/1341439/000119312526389274/orcl-20260831.htm"},{"label":"8-K 2026-11-20 (items 5.07)","url":"https://www.sec.gov/Archives/edgar/data/1341439/000119312526470351/orcl-20261118.htm"},{"label":"8-K 2026-11-04 (items 8.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1341439/000119312526447507/d131790d8k.htm"},{"label":"8-K 2026-10-28 (items 7.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1341439/000119312526435853/d75538d8k.htm"},{"label":"8-K 2026-09-14 (items 8.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1341439/000119312526389753/d20034d8k.htm"},{"label":"8-K 2026-09-10 (items 2.02,8.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1341439/000119312526387905/orcl-20260910.htm"},{"label":"8-K 2026-09-10 (items 2.02,8.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1341439/000119312526387905/orcl-ex99_1.htm"}],"IOT":[{"label":"10-K 2026-03-16","url":"https://www.sec.gov/Archives/edgar/data/1642896/000162828026018167/iot-20260131.htm"},{"label":"10-Q 2026-09-08","url":"https://www.sec.gov/Archives/edgar/data/1642896/000162828026060909/iot-20260801.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1642896/000162828026077098/iot-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1642896/000162828026077098/samsaraepr-q32027.htm"}],"VSXY":[{"label":"10-K 2026-03-20","url":"https://www.sec.gov/Archives/edgar/data/1856437/000185643726000004/vsco-20260131.htm"},{"label":"10-Q 2026-12-03","url":"https://www.sec.gov/Archives/edgar/data/1856437/000185643726000030/vsco-20261031.htm"},{"label":"8-K 2026-12-03 (items 2.02,2.05,7.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1856437/000185643726000029/vsco-20261202.htm"},{"label":"8-K 2026-12-03 (items 2.02,2.05,7.01,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1856437/000185643726000029/ex991vsxyq32026earningsrel.htm"},{"label":"8-K 2026-11-24 (items 5.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1856437/000185643726000026/vsco-20261122.htm"},{"label":"8-K 2026-10-09 (items 5.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1856437/000185643726000023/vsco-20261007.htm"}],"GWRE":[{"label":"10-K 2026-09-11","url":"https://www.sec.gov/Archives/edgar/data/1528396/000152839626000046/gwre-20260731.htm"},{"label":"10-Q 2026-12-04","url":"https://www.sec.gov/Archives/edgar/data/1528396/000152839626000081/gwre-20261031.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1528396/000152839626000080/gwre-20261203.htm"},{"label":"8-K 2026-12-03 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1528396/000152839626000080/gwreex991earningsrelease10.htm"},{"label":"8-K 2026-10-27 (items 1.01,2.03,7.01,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1528396/000119312526432656/d121813d8k.htm"},{"label":"8-K 2026-09-30 (items 8.01)","url":"https://www.sec.gov/Archives/edgar/data/1528396/000152839626000057/gwre-20260904.htm"}],"FTNT":[{"label":"10-K 2026-02-25","url":"https://www.sec.gov/Archives/edgar/data/1262039/000126203926000007/ftnt-20251231.htm"},{"label":"10-Q 2026-10-30","url":"https://www.sec.gov/Archives/edgar/data/1262039/000126203926000027/ftnt-20260930.htm"},{"label":"8-K 2026-10-28 (items 2.02,9.01)","url":"https://www.sec.gov/Archives/edgar/data/1262039/000126203926000024/ftnt-20261028.htm"},{"label":"8-K 2026-10-28 (items 2.02,9.01) — press release exhibit","url":"https://www.sec.gov/Archives/edgar/data/1262039/000126203926000024/ftntq3-2026ex991.htm"}],"BITB":[{"label":"10-K/A 2026-03-11","url":"https://www.sec.gov/Archives/edgar/data/1763415/000119312526102028/d112943d10ka.htm"},{"label":"10-Q 2026-11-06","url":"https://www.sec.gov/Archives/edgar/data/1763415/000119312526451777/bitb-20260930.htm"}],"BSOL":[{"label":"10-K 2026-03-20","url":"https://www.sec.gov/Archives/edgar/data/2045872/000119312526117404/bsol-20251231.htm"},{"label":"10-Q 2026-11-13","url":"https://www.sec.gov/Archives/edgar/data/2045872/000119312526460042/bsol-20260930.htm"}],"BTC":[{"label":"10-K 2026-02-25","url":"https://www.sec.gov/Archives/edgar/data/2015034/000119312526071952/btc-20251231.htm"},{"label":"10-Q 2026-11-05","url":"https://www.sec.gov/Archives/edgar/data/2015034/000201503426000010/btc-20260930.htm"}],"FBTC":[{"label":"10-K 2026-02-25","url":"https://www.sec.gov/Archives/edgar/data/1852317/000119312526071484/ck0001852317-20251231.htm"},{"label":"10-Q 2026-11-06","url":"https://www.sec.gov/Archives/edgar/data/1852317/000119312526451451/ck0001852317-20260930.htm"}],"IBIT":[{"label":"10-K 2026-02-27","url":"https://www.sec.gov/Archives/edgar/data/1980994/000143774926006058/bit20251231_10k.htm"},{"label":"10-Q 2026-11-06","url":"https://www.sec.gov/Archives/edgar/data/1980994/000143774926035539/ibit20260930_10q.htm"},{"label":"8-K 2026-11-13 (items 5.02)","url":"https://www.sec.gov/Archives/edgar/data/1980994/000143774926036917/ibit20261112_8k.htm"}],"GBTC":[{"label":"10-K 2026-02-25","url":"https://www.sec.gov/Archives/edgar/data/1588489/000119312526071956/gbtc-20251231.htm"},{"label":"10-Q 2026-11-05","url":"https://www.sec.gov/Archives/edgar/data/1588489/000158848926000007/gbtc-20260930.htm"}]}}</script>
+<script>
+DATA = JSON.parse(document.getElementById("report-data").textContent);
+D.rows = DATA.candidates;
+renderAll(DATA);
+</script>
+</body>
+</html>
