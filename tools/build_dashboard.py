@@ -22,7 +22,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPORTS = ROOT / "reports"
+# Reports land in reports/ in the pts-reports repo; the pipeline in this repo
+# writes them to data/reports/. Search both so no flag is needed either way.
+REPORT_DIRS = (
+    ROOT / "reports",
+    ROOT / "data" / "reports",
+    ROOT.parent / "data" / "reports",
+)
 PAGE = ROOT / "docs" / "index.html"
 
 BLOCK = re.compile(
@@ -64,12 +70,14 @@ def parse_money(raw: str) -> float | None:
 def newest_report() -> Path:
     dated = [
         path
-        for path in REPORTS.glob("*.md")
+        for folder in REPORT_DIRS
+        for path in folder.glob("*.md")
         if DATE_STEM.match(path.stem)
     ]
     if not dated:
-        raise SystemExit(f"no YYYY-MM-DD.md reports in {REPORTS}")
-    return max(dated, key=lambda p: p.stem)
+        searched = ", ".join(str(folder) for folder in REPORT_DIRS)
+        raise SystemExit(f"no YYYY-MM-DD.md reports in {searched}")
+    return max(dated, key=lambda p: (p.stem, str(p)))
 
 
 def parse_report(path: Path) -> dict:
@@ -86,13 +94,107 @@ def parse_report(path: Path) -> dict:
     section = ""
     ticker: str | None = None
 
+    analyst: dict = {"summary": "", "flagged": [], "companies": []}
+    company: dict | None = None
+    mode = ""
+    in_details = False
+
+    def link_item(text: str) -> dict:
+        """Split 'claim ([10-Q 2026-12-04, MD&A](https://...))' into text + source."""
+        found = re.match(r"^(.*?)\s*\(\[(.+?)\]\((.+?)\)\)\s*$", text)
+        if found:
+            return {"text": found.group(1), "ref": found.group(2), "url": found.group(3)}
+        return {"text": text, "ref": "", "url": ""}
+
+    def analyst_line(raw: str) -> None:
+        nonlocal company, mode, in_details
+        text = raw.strip()
+        if in_details:
+            if text == "</details>":
+                in_details = False
+            elif company is not None and text.startswith("- "):
+                company["removed"].append(text[2:].strip())
+            return
+        if text.startswith("<details"):
+            in_details = True
+            return
+        if company is None:
+            if text.startswith("Red flags raised for:"):
+                analyst["flagged"] = [t.strip() for t in text[21:].split(",") if t.strip()]
+            elif text and not analyst["summary"]:
+                analyst["summary"] = text
+            return
+        if text.startswith("Validation:") or text.startswith("- Validation:"):
+            company["validation"] = re.sub(r"^-?\s*Validation:\s*", "", text)
+            return
+        flag = re.match(r"^- \*\*Red flag \((\w+)\):\s*(.+?)\*\*\s*(.*)$", text)
+        if flag:
+            company["redFlags"].append(
+                {"severity": flag.group(1), "name": flag.group(2), "text": flag.group(3), "claims": []}
+            )
+            mode = "flag"
+            return
+        labelled = re.match(r"^- \*\*(.+?):\*\*\s*(.*)$", text)
+        if labelled:
+            label, body = labelled.group(1).strip(), labelled.group(2).strip()
+            if label == "Key facts":
+                mode = "facts"
+                return
+            if label == "Open questions":
+                company["openQuestions"] = body
+                mode = "open"
+                return
+            company["fields"].append({"label": label, "text": body})
+            mode = "field"
+            return
+        if text.startswith("- "):
+            item = text[2:].strip()
+            if mode == "facts":
+                company["facts"].append(link_item(item))
+            elif mode == "flag" and company["redFlags"]:
+                company["redFlags"][-1]["claims"].append(link_item(item))
+            elif mode == "open":
+                company["openQuestions"] += (" " if company["openQuestions"] else "") + item
+            elif mode == "field" and company["fields"]:
+                company["fields"][-1]["text"] += " " + item
+            return
+        if text:
+            company["blurb"] = (company["blurb"] + " " + text) if company["blurb"] else text
+
     for line in lines:
         if line.startswith("## "):
             section = line[3:].strip()
+            ticker = None
             continue
         if line.startswith("### "):
-            ticker = line[4:].strip()
-            filings.setdefault(ticker, [])
+            heading = line[4:].strip()
+            if section == "Filings analyst":
+                found = re.match(r"^(\d+)\.\s*(\S+)", heading)
+                company = (
+                    {
+                        "rank": int(found.group(1)),
+                        "ticker": found.group(2),
+                        "blurb": "",
+                        "fields": [],
+                        "redFlags": [],
+                        "facts": [],
+                        "openQuestions": "",
+                        "validation": "",
+                        "removed": [],
+                    }
+                    if found
+                    else None
+                )
+                if company is not None:
+                    analyst["companies"].append(company)
+                mode = ""
+                continue
+            if section == "Filings pulled":
+                ticker = heading
+                filings.setdefault(ticker, [])
+            continue
+        if section == "Filings analyst":
+            analyst_line(line)
             continue
         if not meta and line.startswith("Run "):
             meta = [p.strip().replace("`", "") for p in line.split("·") if p.strip()]
@@ -151,6 +253,7 @@ def parse_report(path: Path) -> dict:
         "signals": signals,
         "candidates": candidates,
         "filings": filings,
+        "analyst": analyst,
     }
 
 
@@ -171,7 +274,8 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"{report.name}: {len(data['candidates'])} candidates, "
         f"{len(data['funnel'])} funnel stages, {len(data['signals'])} signals, "
-        f"{len(data['filings'])} tickers / {links} filing links"
+        f"{len(data['filings'])} tickers / {links} filing links, "
+        f"{len(data['analyst']['companies'])} analyst notes"
     )
     if not data["candidates"]:
         print("error: no candidate rows parsed - page left untouched", file=sys.stderr)
